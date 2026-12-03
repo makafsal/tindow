@@ -60,6 +60,8 @@ function App({ onThemeChange }: IAppProps) {
   const [tabToAction, setTabToAction] = useState<ITab | null>();
   const [sectionToAction, setSectionToAction] = useState<ISection | null>();
   const [activeTabIndex, setActiveTabIndex] = useState(0);
+  const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
+  const [dropTargetTabId, setDropTargetTabId] = useState<string | null>(null);
   // const [theme, setTheme] = useState<ThemeType>("g100");
 
   // Date update effect
@@ -184,6 +186,26 @@ function App({ onThemeChange }: IAppProps) {
 
   const handleTabChange = (evt: { selectedIndex: number }) => {
     setActiveTabIndex(evt?.selectedIndex);
+  };
+
+  const reorderTabs = async (sourceTabId: string, targetTabId: string) => {
+    const sourceIndex = tabs.findIndex((tab) => tab.id === sourceTabId);
+    const targetIndex = tabs.findIndex((tab) => tab.id === targetTabId);
+
+    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) {
+      return;
+    }
+
+    const selectedTabId = tabs[activeTabIndex]?.id;
+    const updatedTabs = [...tabs];
+    const [movedTab] = updatedTabs.splice(sourceIndex, 1);
+    updatedTabs.splice(targetIndex, 0, movedTab);
+
+    setTabs(updatedTabs);
+    setActiveTabIndex(
+      updatedTabs.findIndex((tab) => tab.id === selectedTabId)
+    );
+    await addTabs(updatedTabs);
   };
 
   const updateOpenInNewTab = async (tab: ITab, checked: boolean) => {
@@ -468,7 +490,51 @@ function App({ onThemeChange }: IAppProps) {
           <div className="tab-list">
             <TabList contained>
               {tabs.map((tab: ITab) => (
-                <Tab key={tab.id}>{tab.name}</Tab>
+                <Tab
+                  key={tab.id}
+                  className={[
+                    "tab-draggable",
+                    draggedTabId === tab.id ? "tab-dragging" : "",
+                    dropTargetTabId === tab.id ? "tab-drop-target" : ""
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  title="Drag to reorder tab"
+                  draggable={tabs.length > 1}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", tab.id);
+                    setDraggedTabId(tab.id);
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    if (draggedTabId && draggedTabId !== tab.id) {
+                      setDropTargetTabId(tab.id);
+                    }
+                  }}
+                  onDragLeave={() => {
+                    if (dropTargetTabId === tab.id) {
+                      setDropTargetTabId(null);
+                    }
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const sourceTabId =
+                      event.dataTransfer.getData("text/plain") || draggedTabId;
+                    if (sourceTabId) {
+                      void reorderTabs(sourceTabId, tab.id);
+                    }
+                    setDraggedTabId(null);
+                    setDropTargetTabId(null);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedTabId(null);
+                    setDropTargetTabId(null);
+                  }}
+                >
+                  {tab.name}
+                </Tab>
               ))}
             </TabList>
             <IconButton
