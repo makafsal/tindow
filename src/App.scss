@@ -24,6 +24,19 @@
   max-width: 50%;
 }
 
+.tab-draggable {
+  cursor: grab;
+
+  &.tab-dragging {
+    cursor: grabbing;
+    opacity: 0.5;
+  }
+
+  &.tab-drop-target {
+    box-shadow: inset 3px 0 0 colors.$blue-60;
+  }
+}
+
 .edit-tab-section {
   position: absolute;
   bottom: 0;
